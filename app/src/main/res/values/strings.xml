@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">Sangam</string>
+    <string name="brand_tagline">Meaningful beginnings, thoughtfully matched.</string>
+    <string name="brand_free_badge">100% Free Forever • No Paywalls</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_matches">Matches</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_profile">Profile</string>
+    <string name="search_hint">Search name, city, profession…</string>
+    <string name="filters">Filters</string>
+    <string name="reset_filters">Reset</string>
+    <string name="apply_filters">Apply filters</string>
+    <string name="send_interest">Send interest</string>
+    <string name="interest_sent">Interest sent</string>
+    <string name="accept">Accept</string>
+    <string name="decline">Decline</string>
+    <string name="message">Message</string>
+    <string name="shortlist">Shortlist</string>
+    <string name="shortlisted">Shortlisted</string>
+    <string name="create_profile">Create your profile</string>
+    <string name="edit_profile">Edit profile</string>
+    <string name="save_profile">Save profile</string>
+    <string name="share_invite_text">Join me on Sangam, a free matrimonial app for genuine matches with search filters and direct chat.</string>
+    <string name="invite_friends">Invite friends</string>
+    <string name="no_profiles_title">No matching profiles yet</string>
+    <string name="no_profiles_subtitle">Adjust your search filters or invite someone to join Sangam so your circle grows.</string>
+    <string name="type_message_hint">Write a thoughtful message…</string>
+    <string name="empty_chat_title">Say hello</string>
+    <string name="empty_chat_subtitle">You are mutually matched. Start the conversation with warmth.</string>
+    <string name="auth_privacy_note">Your email stays strictly private. Only your matrimonial biodata is visible to signed-in members.</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "Sangam",
+  "description": "Free matrimonial app with detailed profile creation, partner search filters, interests, and real-time chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

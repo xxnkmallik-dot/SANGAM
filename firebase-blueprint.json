@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Private user account data including email and shortlisted profile UIDs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "email": { "type": "string", "description": "Private email address from Google Sign-In." },
+        "shortlistedUids": { "type": "array", "description": "List of shortlisted profile UIDs (max 100)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of account creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "shortlistedUids", "createdAt", "updatedAt"]
+    },
+    "MatrimonyProfile": {
+      "title": "Matrimonial Profile",
+      "description": "Publicly discoverable matrimonial biodata without private contact PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "fullName": { "type": "string", "description": "Display name (2-60 chars)." },
+        "gender": { "type": "string", "enum": ["Male", "Female", "Other"] },
+        "lookingFor": { "type": "string", "enum": ["Male", "Female", "Any"] },
+        "age": { "type": "integer", "description": "Age in years (18-90)." },
+        "heightCm": { "type": "integer", "description": "Height in centimeters (120-230)." },
+        "maritalStatus": { "type": "string", "enum": ["Never Married", "Divorced", "Widowed", "Awaiting Divorce"] },
+        "religion": { "type": "string", "description": "Religion or faith." },
+        "motherTongue": { "type": "string", "description": "Primary language." },
+        "community": { "type": "string", "description": "Community or sect (optional)." },
+        "education": { "type": "string", "description": "Highest education qualification." },
+        "occupation": { "type": "string", "description": "Profession or career." },
+        "annualIncome": { "type": "string", "description": "Optional income bracket." },
+        "city": { "type": "string", "description": "Current city." },
+        "state": { "type": "string", "description": "Current state or region." },
+        "country": { "type": "string", "description": "Current country." },
+        "diet": { "type": "string", "enum": ["Vegetarian", "Non-Vegetarian", "Vegan", "Eggetarian", "Jain"] },
+        "about": { "type": "string", "description": "Personal introduction bio." },
+        "familyDetails": { "type": "string", "description": "Optional family background notes." },
+        "hobbies": { "type": "array", "description": "Up to 8 interest tags." },
+        "photoDataUri": { "type": "string", "description": "Optional resized JPEG data URI thumbnail (<= 45KB)." },
+        "prefMinAge": { "type": "integer", "description": "Preferred minimum partner age (18-90)." },
+        "prefMaxAge": { "type": "integer", "description": "Preferred maximum partner age (18-90)." },
+        "prefReligion": { "type": "string", "description": "Preferred partner religion or Any." },
+        "prefCity": { "type": "string", "description": "Optional preferred partner city." },
+        "active": { "type": "boolean", "description": "Whether profile is visible in discovery." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": [
+        "userId", "fullName", "gender", "lookingFor", "age", "heightCm", "maritalStatus",
+        "religion", "motherTongue", "community", "education", "occupation", "annualIncome",
+        "city", "state", "country", "diet", "about", "familyDetails", "hobbies",
+        "photoDataUri", "prefMinAge", "prefMaxAge", "prefReligion", "prefCity",
+        "active", "createdAt", "updatedAt"
+      ]
+    },
+    "InterestRequest": {
+      "title": "Interest Request",
+      "description": "Matrimonial interest sent from one user to another.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "toUid": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "fromName": { "type": "string" },
+        "toName": { "type": "string" },
+        "fromMeta": { "type": "string" },
+        "toMeta": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED"] },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fromUid", "toUid", "participantUids", "fromName", "toName",
+        "fromMeta", "toMeta", "status", "note", "createdAt", "updatedAt"
+      ]
+    },
+    "ChatThread": {
+      "title": "Chat Thread",
+      "description": "Private conversation between two mutually accepted matches.",
+      "type": "object",
+      "properties": {
+        "userA": { "type": "string" },
+        "userB": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "nameA": { "type": "string" },
+        "nameB": { "type": "string" },
+        "metaA": { "type": "string" },
+        "metaB": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastSenderUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userA", "userB", "participantUids", "nameA", "nameB",
+        "metaA", "metaB", "lastMessage", "lastSenderUid", "createdAt", "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Single immutable message inside a match conversation.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "participantUids", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private owner-only account settings, email, and shortlist."
+    },
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/MatrimonyProfile" },
+      "description": "Active discoverable matrimonial biodata profiles (no private PII)."
+    },
+    "/interests/{interestId}": {
+      "schema": { "$ref": "#/entities/InterestRequest" },
+      "description": "Interest requests keyed as {fromUid}_{toUid}."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Chat threads between accepted matches keyed as sorted {userA}_{userB}."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Immutable chat messages with denormalized participantUids."
+    }
+  }
+}

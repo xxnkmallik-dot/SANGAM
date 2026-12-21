@@ -1,0 +1,310 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidPhotoUri(val) {
+      return val is string && val.size() <= 45000 &&
+        (val.size() == 0 || val.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    // --- Domain Validation Blueprints ---
+    function isValidUserAccount(data) {
+      return isValidString(data.userId, 1, 128) &&
+        (!('email' in data) || isValidString(data.email, 0, 120)) &&
+        isValidStringList(data.shortlistedUids, 100) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProfile(data) {
+      return isValidString(data.userId, 1, 128) &&
+        isValidString(data.fullName, 2, 60) &&
+        data.gender in ['Male', 'Female', 'Other'] &&
+        data.lookingFor in ['Male', 'Female', 'Any'] &&
+        data.age is int && data.age >= 18 && data.age <= 90 &&
+        data.heightCm is int && data.heightCm >= 120 && data.heightCm <= 230 &&
+        data.maritalStatus in ['Never Married', 'Divorced', 'Widowed', 'Awaiting Divorce'] &&
+        isValidString(data.religion, 1, 40) &&
+        isValidString(data.motherTongue, 1, 40) &&
+        isValidString(data.community, 0, 60) &&
+        isValidString(data.education, 1, 80) &&
+        isValidString(data.occupation, 1, 80) &&
+        isValidString(data.annualIncome, 0, 40) &&
+        isValidString(data.city, 1, 60) &&
+        isValidString(data.state, 1, 60) &&
+        isValidString(data.country, 1, 60) &&
+        data.diet in ['Vegetarian', 'Non-Vegetarian', 'Vegan', 'Eggetarian', 'Jain'] &&
+        isValidString(data.about, 0, 500) &&
+        isValidString(data.familyDetails, 0, 300) &&
+        isValidStringList(data.hobbies, 8) &&
+        isValidPhotoUri(data.photoDataUri) &&
+        data.prefMinAge is int && data.prefMinAge >= 18 && data.prefMinAge <= 90 &&
+        data.prefMaxAge is int && data.prefMaxAge >= data.prefMinAge && data.prefMaxAge <= 90 &&
+        isValidString(data.prefReligion, 1, 40) &&
+        isValidString(data.prefCity, 0, 60) &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInterest(data) {
+      return isValidString(data.fromUid, 1, 128) &&
+        isValidString(data.toUid, 1, 128) &&
+        data.fromUid != data.toUid &&
+        data.participantUids is list &&
+        data.participantUids.size() == 2 &&
+        data.participantUids[0] == data.fromUid &&
+        data.participantUids[1] == data.toUid &&
+        isValidString(data.fromName, 1, 60) &&
+        isValidString(data.toName, 1, 60) &&
+        isValidString(data.fromMeta, 0, 120) &&
+        isValidString(data.toMeta, 0, 120) &&
+        data.status in ['PENDING', 'ACCEPTED', 'DECLINED'] &&
+        isValidString(data.note, 0, 200) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChat(data) {
+      return isValidString(data.userA, 1, 128) &&
+        isValidString(data.userB, 1, 128) &&
+        data.userA < data.userB &&
+        data.participantUids is list &&
+        data.participantUids.size() == 2 &&
+        data.participantUids[0] == data.userA &&
+        data.participantUids[1] == data.userB &&
+        isValidString(data.nameA, 1, 60) &&
+        isValidString(data.nameB, 1, 60) &&
+        isValidString(data.metaA, 0, 120) &&
+        isValidString(data.metaB, 0, 120) &&
+        isValidString(data.lastMessage, 0, 500) &&
+        isValidString(data.lastSenderUid, 0, 128) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data) {
+      return isValidString(data.senderUid, 1, 128) &&
+        data.participantUids is list &&
+        data.participantUids.size() == 2 &&
+        data.participantUids[0] is string &&
+        data.participantUids[1] is string &&
+        isValidString(data.text, 1, 1000) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function hasAcceptedInterestAfter(userA, userB) {
+      let abPath = /databases/$(database)/documents/interests/$(userA + '_' + userB);
+      let baPath = /databases/$(database)/documents/interests/$(userB + '_' + userA);
+      return (existsAfter(abPath) && getAfter(abPath).data.status == 'ACCEPTED') ||
+             (existsAfter(baPath) && getAfter(baPath).data.status == 'ACCEPTED');
+    }
+
+    // --- 1. Private User Accounts (PII isolated to owner) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'shortlistedUids', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'shortlistedUids', 'createdAt', 'updatedAt']) &&
+        isValidUserAccount(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserAccount(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'shortlistedUids', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- 2. Public Matrimonial Profiles (No email/phone PII) ---
+    match /profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) &&
+        (existing().active == true || request.auth.uid == userId);
+
+      // Client queries MUST include .whereEqualTo("active", true)
+      allow list: if isSignedIn() && resource.data.active == true;
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'fullName', 'gender', 'lookingFor', 'age', 'heightCm', 'maritalStatus',
+          'religion', 'motherTongue', 'community', 'education', 'occupation', 'annualIncome',
+          'city', 'state', 'country', 'diet', 'about', 'familyDetails', 'hobbies',
+          'photoDataUri', 'prefMinAge', 'prefMaxAge', 'prefReligion', 'prefCity',
+          'active', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'fullName', 'gender', 'lookingFor', 'age', 'heightCm', 'maritalStatus',
+          'religion', 'motherTongue', 'community', 'education', 'occupation', 'annualIncome',
+          'city', 'state', 'country', 'diet', 'about', 'familyDetails', 'hobbies',
+          'photoDataUri', 'prefMinAge', 'prefMaxAge', 'prefReligion', 'prefCity',
+          'active', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidProfile(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'gender', 'lookingFor', 'age', 'heightCm', 'maritalStatus',
+          'religion', 'motherTongue', 'community', 'education', 'occupation', 'annualIncome',
+          'city', 'state', 'country', 'diet', 'about', 'familyDetails', 'hobbies',
+          'photoDataUri', 'prefMinAge', 'prefMaxAge', 'prefReligion', 'prefCity',
+          'active', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- 3. Interest Requests (Deterministic {fromUid}_{toUid}) ---
+    match /interests/{interestId} {
+      allow get: if isSignedIn() && isValidId(interestId) &&
+        request.auth.uid in existing().participantUids;
+
+      // Client queries MUST include .whereArrayContains("participantUids", uid)
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+        isValidId(interestId) &&
+        isValidInterest(incoming()) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        interestId == incoming().fromUid + '_' + incoming().toUid &&
+        incoming().keys().hasAll([
+          'fromUid', 'toUid', 'participantUids', 'fromName', 'toName',
+          'fromMeta', 'toMeta', 'status', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'fromUid', 'toUid', 'participantUids', 'fromName', 'toName',
+          'fromMeta', 'toMeta', 'status', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        exists(/databases/$(database)/documents/profiles/$(incoming().toUid));
+
+      allow update: if isSignedIn() &&
+        isValidId(interestId) &&
+        isValidInterest(incoming()) &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().participantUids == existing().participantUids &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status == 'PENDING' &&
+        (
+          (
+            request.auth.uid == existing().toUid &&
+            incoming().status in ['ACCEPTED', 'DECLINED'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(interestId) &&
+        request.auth.uid in existing().participantUids;
+    }
+
+    // --- 4. Chat Threads (Deterministic sorted {userA}_{userB}) ---
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId) &&
+        request.auth.uid in existing().participantUids;
+
+      // Client queries MUST include .whereArrayContains("participantUids", uid)
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+        isValidId(chatId) &&
+        isValidChat(incoming()) &&
+        request.auth.uid in incoming().participantUids &&
+        chatId == incoming().userA + '_' + incoming().userB &&
+        incoming().keys().hasAll([
+          'userA', 'userB', 'participantUids', 'nameA', 'nameB',
+          'metaA', 'metaB', 'lastMessage', 'lastSenderUid', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userA', 'userB', 'participantUids', 'nameA', 'nameB',
+          'metaA', 'metaB', 'lastMessage', 'lastSenderUid', 'createdAt', 'updatedAt'
+        ]) &&
+        hasAcceptedInterestAfter(incoming().userA, incoming().userB);
+
+      allow update: if isSignedIn() &&
+        isValidId(chatId) &&
+        isValidChat(incoming()) &&
+        request.auth.uid in existing().participantUids &&
+        incoming().userA == existing().userA &&
+        incoming().userB == existing().userB &&
+        incoming().participantUids == existing().participantUids &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().lastSenderUid == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderUid', 'updatedAt']);
+
+      allow delete: if false;
+
+      // --- 5. Immutable Chat Messages (Denormalized participantUids) ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(chatId) && isValidId(messageId) &&
+          request.auth.uid in existing().participantUids;
+
+        // Client queries MUST include .whereArrayContains("participantUids", uid)
+        allow list: if isSignedIn() && isValidId(chatId) &&
+          request.auth.uid in resource.data.participantUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(chatId) &&
+          isValidId(messageId) &&
+          isValidMessage(incoming()) &&
+          incoming().senderUid == request.auth.uid &&
+          request.auth.uid in incoming().participantUids &&
+          incoming().keys().hasAll(['senderUid', 'participantUids', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['senderUid', 'participantUids', 'text', 'createdAt']) &&
+          exists(/databases/$(database)/documents/chats/$(chatId)) &&
+          get(/databases/$(database)/documents/chats/$(chatId)).data.participantUids == incoming().participantUids;
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}
