@@ -8,6 +8,14 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+val googleWebClientId = providers
+  .environmentVariable("GOOGLE_WEB_CLIENT_ID")
+  .orElse(providers.gradleProperty("GOOGLE_WEB_CLIENT_ID"))
+  .orElse("")
+  .get()
+  .replace("\\", "\\\\")
+  .replace("\"", "\\\"")
+
 android {
   namespace = "com.example"
   compileSdk { version = release(37) { minorApiLevel = 0 } }
@@ -20,6 +28,7 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
